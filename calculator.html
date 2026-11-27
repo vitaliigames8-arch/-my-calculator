@@ -1,0 +1,1148 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f0f1e">
+    <title>MegaCalc — умный калькулятор</title>
+    <style>
+        /* ============ ПЕРЕМЕННЫЕ И ТЕМЫ ============ */
+        :root {
+            --bg: #0f0f1e;
+            --panel: #1a1a2e;
+            --panel-2: #232338;
+            --btn: #2d2d44;
+            --btn-hover: #3a3a55;
+            --accent: #667eea;
+            --accent-2: #764ba2;
+            --orange: #ff9500;
+            --green: #2ecc71;
+            --red: #ff4757;
+            --text: #fff;
+            --muted: #8888a0;
+            --shadow: 0 20px 60px rgba(0,0,0,.5);
+        }
+        [data-theme="light"] {
+            --bg: #f0f2f8;
+            --panel: #ffffff;
+            --panel-2: #f5f6fa;
+            --btn: #e8eaf2;
+            --btn-hover: #d8dae5;
+            --text: #1a1a2e;
+            --muted: #666;
+            --shadow: 0 20px 60px rgba(0,0,0,.15);
+        }
+        [data-theme="neon"] {
+            --bg: #050510;
+            --panel: #0a0a1a;
+            --panel-2: #111122;
+            --btn: #1a1a30;
+            --btn-hover: #252545;
+            --accent: #00ffcc;
+            --accent-2: #ff00ff;
+            --text: #00ffcc;
+            --muted: #00aa88;
+        }
+        [data-theme="sunset"] {
+            --bg: #2b1055;
+            --panel: #3d1a6b;
+            --panel-2: #4d2280;
+            --btn: #5c2d94;
+            --btn-hover: #6e3aa8;
+            --accent: #ff6b9d;
+            --accent-2: #ffa751;
+            --text: #fff;
+            --muted: #c9a8e8;
+        }
+
+        /* ============ БАЗА ============ */
+        * { margin: 0; padding: 0; box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+        body {
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            background: var(--bg);
+            font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;
+            padding: 12px;
+            transition: background .4s ease;
+            overflow-x: hidden;
+        }
+
+        /* ============ АНИМИРОВАННЫЙ ФОН ============ */
+        .bg-orbs {
+            position: fixed;
+            inset: 0;
+            z-index: -1;
+            overflow: hidden;
+            pointer-events: none;
+        }
+        .bg-orbs::before, .bg-orbs::after {
+            content: '';
+            position: absolute;
+            width: 500px;
+            height: 500px;
+            border-radius: 50%;
+            filter: blur(80px);
+            opacity: .3;
+            animation: float 20s ease-in-out infinite;
+        }
+        .bg-orbs::before { background: var(--accent); top: -200px; left: -200px; }
+        .bg-orbs::after { background: var(--accent-2); bottom: -200px; right: -200px; animation-delay: -10s; }
+        @keyframes float {
+            0%, 100% { transform: translate(0,0) scale(1); }
+            50% { transform: translate(100px, 100px) scale(1.3); }
+        }
+
+        /* ============ КОНТЕЙНЕР ============ */
+        .app {
+            background: var(--panel);
+            border-radius: 24px;
+            box-shadow: var(--shadow);
+            width: 100%;
+            max-width: 400px;
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            transition: background .4s ease;
+        }
+
+        /* ============ ТОП-БАР ============ */
+        .topbar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            padding: 12px 16px;
+            background: var(--panel-2);
+            border-bottom: 1px solid rgba(255,255,255,.05);
+        }
+        .logo {
+            font-weight: 700;
+            font-size: 15px;
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+            letter-spacing: .5px;
+        }
+        .toolbar { display: flex; gap: 6px; }
+        .icon-btn {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+            width: 34px;
+            height: 34px;
+            border-radius: 10px;
+            font-size: 16px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            transition: all .15s;
+        }
+        .icon-btn:hover { background: var(--btn); color: var(--text); }
+        .icon-btn.active { background: var(--accent); color: #fff; }
+
+        /* ============ ДИСПЛЕЙ ============ */
+        .display {
+            padding: 20px 20px 16px;
+            text-align: right;
+            min-height: 130px;
+            display: flex;
+            flex-direction: column;
+            justify-content: flex-end;
+            position: relative;
+            overflow: hidden;
+        }
+        .history {
+            color: var(--muted);
+            font-size: 15px;
+            min-height: 22px;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            transition: color .3s;
+        }
+        .result {
+            color: var(--text);
+            font-size: 42px;
+            font-weight: 300;
+            word-wrap: break-word;
+            overflow-wrap: break-word;
+            line-height: 1.1;
+            transition: color .3s;
+            cursor: pointer;
+        }
+        .result:active { opacity: .7; }
+        .error { color: var(--red) !important; font-size: 26px; }
+
+        /* ============ ИНДИКАТОРЫ ============ */
+        .mode-badges {
+            position: absolute;
+            top: 12px;
+            left: 16px;
+            display: flex;
+            gap: 6px;
+            flex-wrap: wrap;
+            max-width: 60%;
+        }
+        .badge {
+            font-size: 10px;
+            padding: 3px 8px;
+            border-radius: 20px;
+            background: var(--accent);
+            color: #fff;
+            font-weight: 600;
+            letter-spacing: .5px;
+            animation: pop .3s ease;
+        }
+        .badge.warn { background: var(--orange); }
+        .badge.mem { background: var(--green); }
+        @keyframes pop { from { transform: scale(0); } to { transform: scale(1); } }
+
+        /* ============ КНОПКИ КАЛЬКУЛЯТОРА ============ */
+        .buttons {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 12px;
+        }
+        button.calc-btn {
+            border: none;
+            border-radius: 14px;
+            font-size: 20px;
+            font-weight: 500;
+            padding: 18px 0;
+            cursor: pointer;
+            transition: all .12s ease;
+            color: var(--text);
+            background: var(--btn);
+            user-select: none;
+            position: relative;
+            overflow: hidden;
+        }
+        button.calc-btn:hover { background: var(--btn-hover); }
+        button.calc-btn:active { transform: scale(.94); }
+        button.calc-btn::after {
+            content: '';
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle, rgba(255,255,255,.3) 10%, transparent 10.5%);
+            transform: scale(10);
+            opacity: 0;
+            transition: transform .5s, opacity .8s;
+        }
+        button.calc-btn:active::after { transform: scale(0); opacity: 1; transition: 0s; }
+        .btn-function { background: var(--panel-2); color: var(--accent); font-size: 16px; font-weight: 600; }
+        .btn-function:hover { background: var(--btn); }
+        .btn-operator { background: var(--orange); color: #fff; font-size: 22px; }
+        .btn-operator:hover { filter: brightness(1.15); }
+        .btn-operator.active { box-shadow: inset 0 0 0 3px rgba(255,255,255,.5); }
+        .btn-equals {
+            background: linear-gradient(135deg, var(--accent), var(--accent-2));
+            grid-column: span 2;
+            color: #fff;
+        }
+        .btn-equals:hover { filter: brightness(1.15); }
+        .btn-zero { grid-column: span 2; }
+
+        /* ============ НАУЧНАЯ ПАНЕЛЬ ============ */
+        .scientific {
+            display: none;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 8px;
+            padding: 0 12px 8px;
+        }
+        .scientific.show { display: grid; animation: slideDown .3s ease; }
+        @keyframes slideDown { from { opacity: 0; transform: translateY(-10px); } }
+        .scientific button.calc-btn { font-size: 14px; padding: 12px 0; font-weight: 600; }
+
+        /* ============ ПАНЕЛЬ ПАМЯТИ ============ */
+        .memory-panel {
+            display: none;
+            padding: 8px 12px;
+            gap: 6px;
+            background: var(--panel-2);
+            border-radius: 12px;
+            margin: 0 12px 8px;
+            animation: slideDown .3s ease;
+        }
+        .memory-panel.show { display: flex; }
+        .memory-panel button {
+            flex: 1;
+            background: var(--btn);
+            color: var(--text);
+            border: none;
+            border-radius: 8px;
+            padding: 10px 0;
+            font-size: 13px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .memory-panel button:hover { background: var(--btn-hover); }
+        .memory-panel button:active { transform: scale(.95); }
+
+        /* ============ ПАНЕЛЬ ИСТОРИИ ============ */
+        .history-panel {
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 100%;
+            height: 100%;
+            background: var(--panel);
+            padding: 16px;
+            overflow-y: auto;
+            transform: translateX(100%);
+            transition: transform .3s ease;
+            z-index: 10;
+            display: flex;
+            flex-direction: column;
+        }
+        .history-panel.show { transform: translateX(0); }
+        .history-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 16px;
+            padding-bottom: 12px;
+            border-bottom: 1px solid rgba(255,255,255,.1);
+        }
+        .history-header h3 { color: var(--text); font-size: 16px; }
+        .history-list { flex: 1; overflow-y: auto; }
+        .history-item {
+            padding: 12px;
+            background: var(--panel-2);
+            border-radius: 10px;
+            margin-bottom: 8px;
+            cursor: pointer;
+            transition: all .15s;
+        }
+        .history-item:hover { background: var(--btn); transform: translateX(-4px); }
+        .history-item .expr { color: var(--muted); font-size: 13px; margin-bottom: 4px; }
+        .history-item .res { color: var(--text); font-size: 20px; font-weight: 600; }
+        .history-empty {
+            color: var(--muted);
+            text-align: center;
+            padding: 40px 20px;
+            font-size: 14px;
+        }
+
+        /* ============ ПАЛИТРА ТЕМ ============ */
+        .theme-picker {
+            display: none;
+            padding: 12px;
+            gap: 8px;
+            background: var(--panel-2);
+            border-radius: 12px;
+            margin: 0 12px 8px;
+            animation: slideDown .3s ease;
+        }
+        .theme-picker.show { display: flex; }
+        .theme-dot {
+            width: 40px;
+            height: 40px;
+            border-radius: 50%;
+            cursor: pointer;
+            border: 3px solid transparent;
+            transition: all .2s;
+        }
+        .theme-dot:hover { transform: scale(1.1); }
+        .theme-dot.active { border-color: var(--accent); transform: scale(1.1); }
+        .theme-dot[data-t="dark"] { background: linear-gradient(135deg, #1a1a2e, #667eea); }
+        .theme-dot[data-t="light"] { background: linear-gradient(135deg, #fff, #667eea); }
+        .theme-dot[data-t="neon"] { background: linear-gradient(135deg, #00ffcc, #ff00ff); }
+        .theme-dot[data-t="sunset"] { background: linear-gradient(135deg, #ff6b9d, #ffa751); }
+
+        /* ============ КОНВЕРТЕР ============ */
+        .converter {
+            display: none;
+            padding: 12px;
+            background: var(--panel-2);
+            border-radius: 12px;
+            margin: 0 12px 8px;
+            animation: slideDown .3s ease;
+        }
+        .converter.show { display: block; }
+        .converter-row {
+            display: flex;
+            gap: 8px;
+            margin-bottom: 8px;
+            align-items: center;
+        }
+        .converter input, .converter select {
+            background: var(--btn);
+            border: 2px solid transparent;
+            color: var(--text);
+            padding: 10px 12px;
+            border-radius: 10px;
+            font-size: 15px;
+            outline: none;
+            transition: border .2s;
+        }
+        .converter input { flex: 1; min-width: 0; }
+        .converter input:focus, .converter select:focus { border-color: var(--accent); }
+        .converter select { flex: 1; cursor: pointer; }
+        .converter-equals { color: var(--accent); font-size: 20px; font-weight: bold; padding: 0 4px; }
+
+        /* ============ TOAST ============ */
+        .toast {
+            position: fixed;
+            bottom: 30px;
+            left: 50%;
+            transform: translateX(-50%) translateY(100px);
+            background: var(--green);
+            color: #fff;
+            padding: 12px 24px;
+            border-radius: 30px;
+            font-weight: 600;
+            font-size: 14px;
+            box-shadow: 0 10px 30px rgba(0,0,0,.4);
+            transition: transform .3s ease;
+            z-index: 100;
+        }
+        .toast.show { transform: translateX(-50%) translateY(0); }
+
+        /* ============ ОБЁРТКА ============ */
+        .app-body { position: relative; overflow: hidden; }
+        .vibe-off .icon-btn { opacity: .5; }
+
+        /* ============ АДАПТИВ ============ */
+        @media (max-width: 400px) {
+            .result { font-size: 34px; }
+            button.calc-btn { font-size: 17px; padding: 15px 0; }
+            .display { min-height: 110px; padding: 16px; }
+        }
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-thumb { background: var(--btn); border-radius: 3px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+    </style>
+</head>
+<body class="vibe-on">
+    <div class="bg-orbs"></div>
+
+    <div class="app">
+        <!-- Топ-бар -->
+        <div class="topbar">
+            <div class="logo">🚀 MegaCalc</div>
+            <div class="toolbar">
+                <button class="icon-btn" id="btn-history" title="История (H)">🕐</button>
+                <button class="icon-btn" id="btn-memory" title="Память">🧠</button>
+                <button class="icon-btn" id="btn-theme" title="Темы">🎨</button>
+                <button class="icon-btn" id="btn-science" title="Научный режим (S)">🔬</button>
+                <button class="icon-btn" id="btn-converter" title="Конвертер единиц">🔄</button>
+                <button class="icon-btn" id="btn-vibe" title="Вибрация">📳</button>
+            </div>
+        </div>
+
+        <div class="app-body">
+            <!-- Дисплей -->
+            <div class="display">
+                <div class="mode-badges" id="badges"></div>
+                <div class="history" id="history"></div>
+                <div class="result" id="result">0</div>
+            </div>
+
+            <!-- Панель памяти -->
+            <div class="memory-panel" id="memory-panel">
+                <button data-mem="mc">MC</button>
+                <button data-mem="mr">MR</button>
+                <button data-mem="m+">M+</button>
+                <button data-mem="m-">M−</button>
+                <button data-mem="ms">MS</button>
+            </div>
+
+            <!-- Палитра тем -->
+            <div class="theme-picker" id="theme-picker">
+                <div class="theme-dot active" data-t="dark"></div>
+                <div class="theme-dot" data-t="light"></div>
+                <div class="theme-dot" data-t="neon"></div>
+                <div class="theme-dot" data-t="sunset"></div>
+            </div>
+
+            <!-- Конвертер -->
+            <div class="converter" id="converter">
+                <div class="converter-row">
+                    <input type="number" id="conv-from" placeholder="Значение" value="1">
+                    <select id="conv-type">
+                        <option value="length">📏 Длина</option>
+                        <option value="mass">⚖️ Масса</option>
+                        <option value="temp">🌡️ Температура</option>
+                        <option value="currency">💰 Валюта</option>
+                    </select>
+                </div>
+                <div class="converter-row">
+                    <select id="conv-a"></select>
+                    <span class="converter-equals">=</span>
+                    <select id="conv-b"></select>
+                </div>
+                <div class="converter-row">
+                    <input type="text" id="conv-result" readonly value="1">
+                </div>
+            </div>
+
+            <!-- Научная панель -->
+            <div class="scientific" id="scientific">
+                <button class="calc-btn btn-function" data-fn="sin">sin</button>
+                <button class="calc-btn btn-function" data-fn="cos">cos</button>
+                <button class="calc-btn btn-function" data-fn="tan">tan</button>
+                <button class="calc-btn btn-function" data-fn="pi">π</button>
+                <button class="calc-btn btn-function" data-fn="log">log</button>
+                <button class="calc-btn btn-function" data-fn="ln">ln</button>
+                <button class="calc-btn btn-function" data-fn="sqrt">√</button>
+                <button class="calc-btn btn-function" data-fn="e">e</button>
+                <button class="calc-btn btn-function" data-fn="pow">x²</button>
+                <button class="calc-btn btn-function" data-fn="inv">1/x</button>
+                <button class="calc-btn btn-function" data-fn="fact">n!</button>
+                <button class="calc-btn btn-function" data-fn="rand">🎲</button>
+            </div>
+
+            <!-- Основные кнопки -->
+            <div class="buttons">
+                <button class="calc-btn btn-function" data-action="clear">AC</button>
+                <button class="calc-btn btn-function" data-action="clear-entry">CE</button>
+                <button class="calc-btn btn-function" data-action="sign">±</button>
+                <button class="calc-btn btn-function" data-action="percent">%</button>
+
+                <button class="calc-btn" data-num="7">7</button>
+                <button class="calc-btn" data-num="8">8</button>
+                <button class="calc-btn" data-num="9">9</button>
+                <button class="calc-btn btn-operator" data-op="/">÷</button>
+
+                <button class="calc-btn" data-num="4">4</button>
+                <button class="calc-btn" data-num="5">5</button>
+                <button class="calc-btn" data-num="6">6</button>
+                <button class="calc-btn btn-operator" data-op="*">×</button>
+
+                <button class="calc-btn" data-num="1">1</button>
+                <button class="calc-btn" data-num="2">2</button>
+                <button class="calc-btn" data-num="3">3</button>
+                <button class="calc-btn btn-operator" data-op="-">−</button>
+
+                <button class="calc-btn btn-zero" data-num="0">0</button>
+                <button class="calc-btn" data-action="decimal">,</button>
+                <button class="calc-btn btn-equals" data-action="equals">=</button>
+
+                <button class="calc-btn btn-function" data-action="backspace" style="grid-column: span 4; font-size: 16px;">⌫ Удалить</button>
+            </div>
+
+            <!-- Панель истории -->
+            <div class="history-panel" id="history-panel">
+                <div class="history-header">
+                    <h3>📜 История вычислений</h3>
+                    <div>
+                        <button class="icon-btn" id="btn-clear-history" title="Очистить">🗑️</button>
+                        <button class="icon-btn" id="btn-close-history" title="Закрыть">✕</button>
+                    </div>
+                </div>
+                <div class="history-list" id="history-list">
+                    <div class="history-empty">Пока пусто. Начните считать! 🧮</div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <div class="toast" id="toast"></div>
+    <script>
+    (function() {
+        'use strict';
+
+        // ============ СОСТОЯНИЕ ============
+        const state = {
+            currentInput: '0',
+            previousValue: null,
+            operator: null,
+            waitingForOperand: false,
+            justEvaluated: false,
+            memory: 0,
+            hasMemory: false,
+            vibro: true,
+            theme: localStorage.getItem('mcalc-theme') || 'dark',
+            history: JSON.parse(localStorage.getItem('mcalc-history') || '[]'),
+            scientific: false,
+            openPanel: null, // 'memory' | 'theme' | 'converter' | 'history' | null
+            convType: 'length',
+        };
+
+        // ============ DOM ============
+        const $ = id => document.getElementById(id);
+        const resultEl = $('result');
+        const historyEl = $('history');
+        const badgesEl = $('badges');
+        const toastEl = $('toast');
+
+        // ============ УТИЛИТЫ ============
+        function vibrate(ms = 10) {
+            if (state.vibro && navigator.vibrate) navigator.vibrate(ms);
+        }
+
+        function showToast(msg, color) {
+            toastEl.textContent = msg;
+            toastEl.style.background = color || 'var(--green)';
+            toastEl.classList.add('show');
+            clearTimeout(showToast._t);
+            showToast._t = setTimeout(() => toastEl.classList.remove('show'), 1800);
+        }
+
+        function roundResult(num) {
+            if (!isFinite(num)) return num;
+            return parseFloat(num.toPrecision(12));
+        }
+
+        function formatNumber(num) {
+            const n = parseFloat(num);
+            if (isNaN(n)) return '0';
+            const [intPart, decPart] = n.toString().split('.');
+            const formattedInt = intPart.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+            return decPart ? formattedInt + ',' + decPart : formattedInt;
+        }
+
+        // ============ ОТОБРАЖЕНИЕ ============
+        function updateDisplay() {
+            let displayValue = state.currentInput;
+
+            if (!displayValue.includes('.') && !displayValue.includes('e') &&
+                !isNaN(displayValue) && displayValue !== '' && displayValue !== '-') {
+                const abs = Math.abs(parseFloat(displayValue));
+                if (abs < 1e15) {
+                    const neg = displayValue.startsWith('-');
+                    const clean = neg ? displayValue.slice(1) : displayValue;
+                    displayValue = (neg ? '-' : '') + clean.replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
+                }
+            }
+
+            resultEl.textContent = displayValue.replace('.', ',');
+
+            if (state.operator && state.previousValue !== null) {
+                const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[state.operator];
+                historyEl.textContent = formatNumber(state.previousValue) + ' ' + opSymbol;
+            } else if (!state.justEvaluated) {
+                historyEl.textContent = '';
+            }
+
+            badgesEl.innerHTML = '';
+            if (state.scientific) badgesEl.innerHTML += '<span class="badge">🔬 Sci</span>';
+            if (state.hasMemory) badgesEl.innerHTML += `<span class="badge mem">M: ${formatNumber(state.memory)}</span>`;
+        }
+
+        // ============ ВВОД ============
+        function inputDigit(digit) {
+            if (state.waitingForOperand) {
+                state.currentInput = digit;
+                state.waitingForOperand = false;
+            } else {
+                if (state.currentInput === '0') {
+                    state.currentInput = digit;
+                } else if (state.currentInput.length < 16) {
+                    state.currentInput += digit;
+                }
+            }
+            state.justEvaluated = false;
+        }
+
+        function inputDecimal() {
+            if (state.waitingForOperand) {
+                state.currentInput = '0.';
+                state.waitingForOperand = false;
+            } else if (!state.currentInput.includes('.')) {
+                state.currentInput += '.';
+            }
+            state.justEvaluated = false;
+        }
+
+        // ============ ВЫЧИСЛЕНИЯ ============
+        function calculate(a, b, op) {
+            switch (op) {
+                case '+': return a + b;
+                case '-': return a - b;
+                case '*': return a * b;
+                case '/':
+                    if (b === 0) throw new Error('Деление на 0');
+                    return a / b;
+                default: return b;
+            }
+        }
+
+        function handleOperator(nextOp) {
+            const inputValue = parseFloat(state.currentInput);
+
+            if (state.operator && !state.waitingForOperand) {
+                try {
+                    const result = roundResult(calculate(state.previousValue, inputValue, state.operator));
+                    state.currentInput = String(result);
+                    state.previousValue = result;
+                } catch (e) {
+                    showError(e.message);
+                    return;
+                }
+            } else if (state.previousValue === null) {
+                state.previousValue = inputValue;
+            } else {
+                state.previousValue = parseFloat(state.currentInput);
+            }
+
+            state.operator = nextOp;
+            state.waitingForOperand = true;
+            state.justEvaluated = false;
+
+            document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+            const activeBtn = document.querySelector(`.btn-operator[data-op="${nextOp}"]`);
+            if (activeBtn) activeBtn.classList.add('active');
+        }
+
+        function handleEquals() {
+            if (state.operator === null || state.previousValue === null) return;
+
+            const inputValue = parseFloat(state.currentInput);
+            const opSymbol = { '+': '+', '-': '−', '*': '×', '/': '÷' }[state.operator];
+
+            try {
+                const result = roundResult(calculate(state.previousValue, inputValue, state.operator));
+                const expr = `${formatNumber(state.previousValue)} ${opSymbol} ${formatNumber(inputValue)}`;
+                historyEl.textContent = expr + ' =';
+
+                addToHistory(expr, String(result));
+
+                state.currentInput = String(result);
+                state.previousValue = null;
+                state.operator = null;
+                state.waitingForOperand = true;
+                state.justEvaluated = true;
+
+                document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+                vibrate([10, 30, 10]);
+            } catch (e) {
+                showError(e.message);
+            }
+        }
+
+        function handleClear() {
+            state.currentInput = '0';
+            state.previousValue = null;
+            state.operator = null;
+            state.waitingForOperand = false;
+            state.justEvaluated = false;
+            resultEl.classList.remove('error');
+            historyEl.textContent = '';
+            document.querySelectorAll('.btn-operator').forEach(b => b.classList.remove('active'));
+        }
+
+        function handleClearEntry() {
+            state.currentInput = '0';
+            resultEl.classList.remove('error');
+        }
+
+        function handleSign() {
+            if (state.currentInput === '0' || state.currentInput === '') return;
+            state.currentInput = state.currentInput.startsWith('-')
+                ? state.currentInput.slice(1)
+                : '-' + state.currentInput;
+        }
+
+        function handlePercent() {
+            const val = parseFloat(state.currentInput) / 100;
+            state.currentInput = String(roundResult(val));
+        }
+
+        function handleBackspace() {
+            if (state.waitingForOperand) return;
+            if (state.currentInput.length <= 1 || (state.currentInput.startsWith('-') && state.currentInput.length === 2)) {
+                state.currentInput = '0';
+            } else {
+                state.currentInput = state.currentInput.slice(0, -1);
+            }
+        }
+
+        function showError(message) {
+            resultEl.textContent = '❌ ' + message;
+            resultEl.classList.add('error');
+            historyEl.textContent = '';
+            state.currentInput = '0';
+            state.previousValue = null;
+            state.operator = null;
+            state.waitingForOperand = true;
+            vibrate([50, 30, 50, 30, 50]);
+        }
+
+        // ============ НАУЧНЫЕ ФУНКЦИИ ============
+        function applyScientific(fn) {
+            const x = parseFloat(state.currentInput);
+            let result;
+
+            try {
+                switch (fn) {
+                    case 'sin': result = Math.sin(x); break;
+                    case 'cos': result = Math.cos(x); break;
+                    case 'tan': result = Math.tan(x); break;
+                    case 'log': result = Math.log10(x); break;
+                    case 'ln': result = Math.log(x); break;
+                    case 'sqrt':
+                        if (x < 0) throw new Error('√ из отриц.');
+                        result = Math.sqrt(x);
+                        break;
+                    case 'pow': result = x * x; break;
+                    case 'inv':
+                        if (x === 0) throw new Error('Деление на 0');
+                        result = 1 / x;
+                        break;
+                    case 'fact':
+                        if (x < 0 || !Number.isInteger(x)) throw new Error('n! для целых ≥ 0');
+                        if (x > 170) throw new Error('Слишком большое');
+                        result = 1;
+                        for (let i = 2; i <= x; i++) result *= i;
+                        break;
+                    case 'pi': result = Math.PI; break;
+                    case 'e': result = Math.E; break;
+                    case 'rand': result = Math.random(); break;
+                    default: return;
+                }
+
+                result = roundResult(result);
+                const expr = fn === 'pi' ? 'π' : fn === 'e' ? 'e' :
+                             fn === 'rand' ? 'random' :
+                             fn + '(' + formatNumber(x) + ')';
+                addToHistory(expr, String(result));
+
+                state.currentInput = String(result);
+                state.waitingForOperand = true;
+                state.justEvaluated = true;
+                vibrate();
+            } catch (e) {
+                showError(e.message);
+            }
+        }
+
+        // ============ ПАМЯТЬ ============
+        function handleMemory(action) {
+            const x = parseFloat(state.currentInput);
+            switch (action) {
+                case 'mc':
+                    state.memory = 0;
+                    state.hasMemory = false;
+                    showToast('Память очищена', 'var(--orange)');
+                    break;
+                case 'mr':
+                    if (state.hasMemory) {
+                        state.currentInput = String(state.memory);
+                        state.waitingForOperand = true;
+                        showToast('Из памяти: ' + formatNumber(state.memory), 'var(--accent)');
+                    } else showToast('Память пуста', 'var(--orange)');
+                    break;
+                case 'm+':
+                    state.memory = (state.hasMemory ? state.memory : 0) + x;
+                    state.hasMemory = true;
+                    showToast('M+ ' + formatNumber(x), 'var(--green)');
+                    break;
+                case 'm-':
+                    state.memory = (state.hasMemory ? state.memory : 0) - x;
+                    state.hasMemory = true;
+                    showToast('M− ' + formatNumber(x), 'var(--green)');
+                    break;
+                case 'ms':
+                    state.memory = x;
+                    state.hasMemory = true;
+                    showToast('Сохранено: ' + formatNumber(x), 'var(--green)');
+                    break;
+            }
+            vibrate();
+            updateDisplay();
+        }
+        // ============ ИСТОРИЯ ============
+        function addToHistory(expr, result) {
+            state.history.unshift({
+                expr: expr,
+                result: result,
+                time: Date.now()
+            });
+            if (state.history.length > 50) state.history.pop();
+            localStorage.setItem('mcalc-history', JSON.stringify(state.history));
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const list = $('history-list');
+            if (state.history.length === 0) {
+                list.innerHTML = '<div class="history-empty">Пока пусто. Начните считать! 🧮</div>';
+                return;
+            }
+            list.innerHTML = state.history.map((item, i) => `
+                <div class="history-item" data-idx="${i}">
+                    <div class="expr">${item.expr}</div>
+                    <div class="res">${formatNumber(item.result)}</div>
+                </div>
+            `).join('');
+
+            list.querySelectorAll('.history-item').forEach(el => {
+                el.addEventListener('click', () => {
+                    const idx = parseInt(el.dataset.idx);
+                    state.currentInput = state.history[idx].result;
+                    state.waitingForOperand = true;
+                    state.justEvaluated = true;
+                    updateDisplay();
+                    togglePanel('history');
+                    showToast('Вставлено из истории', 'var(--accent)');
+                    vibrate();
+                });
+            });
+        }
+
+        function clearHistory() {
+            if (state.history.length === 0) return;
+            state.history = [];
+            localStorage.setItem('mcalc-history', '[]');
+            renderHistory();
+            showToast('История очищена', 'var(--orange)');
+        }
+
+        // ============ ТЕМЫ ============
+        function applyTheme(theme) {
+            state.theme = theme;
+            document.documentElement.setAttribute('data-theme', theme === 'dark' ? '' : theme);
+            localStorage.setItem('mcalc-theme', theme);
+
+            document.querySelectorAll('.theme-dot').forEach(d => {
+                d.classList.toggle('active', d.dataset.t === theme);
+            });
+
+            if (theme === 'dark') document.documentElement.removeAttribute('data-theme');
+            else document.documentElement.setAttribute('data-theme', theme);
+        }
+
+        // ============ КОНВЕРТЕР ЕДИНИЦ ============
+        const CONV = {
+            length: {
+                units: { 'м': 1, 'км': 1000, 'см': 0.01, 'мм': 0.001, 'миля': 1609.34, 'фут': 0.3048, 'дюйм': 0.0254 },
+                base: 'м'
+            },
+            mass: {
+                units: { 'кг': 1, 'г': 0.001, 'т': 1000, 'фунт': 0.453592, 'унция': 0.0283495 },
+                base: 'кг'
+            },
+            temp: {
+                units: { '°C': 'C', '°F': 'F', 'K': 'K' },
+                special: true
+            },
+            currency: {
+                units: { '₽': 1, '$': 90, '€': 100, '₸': 0.2, '¥': 0.6 },
+                base: '₽'
+            }
+        };
+
+        function fillConverterUnits() {
+            const type = $('conv-type').value;
+            const data = CONV[type];
+            const opts = Object.keys(data.units).map(u => `<option value="${u}">${u}</option>`).join('');
+            $('conv-a').innerHTML = opts;
+            $('conv-b').innerHTML = opts;
+            $('conv-b').selectedIndex = 1;
+            convertNow();
+        }
+
+        function convertNow() {
+            const type = $('conv-type').value;
+            const fromVal = parseFloat($('conv-from').value);
+            const fromUnit = $('conv-a').value;
+            const toUnit = $('conv-b').value;
+            const out = $('conv-result');
+
+            if (isNaN(fromVal)) { out.value = '—'; return; }
+
+            let result;
+            if (type === 'temp') {
+                // Приводим к Цельсию
+                let celsius;
+                if (fromUnit === '°C') celsius = fromVal;
+                else if (fromUnit === '°F') celsius = (fromVal - 32) * 5 / 9;
+                else celsius = fromVal - 273.15;
+                // Из Цельсия в нужную
+                if (toUnit === '°C') result = celsius;
+                else if (toUnit === '°F') result = celsius * 9 / 5 + 32;
+                else result = celsius + 273.15;
+            } else {
+                const units = CONV[type].units;
+                const baseVal = fromVal * units[fromUnit];
+                result = baseVal / units[toUnit];
+            }
+
+            result = roundResult(result);
+            out.value = formatNumber(result);
+        }
+
+        // ============ ПАНЕЛИ ============
+        function togglePanel(name) {
+            const panels = {
+                memory: $('memory-panel'),
+                theme: $('theme-picker'),
+                converter: $('converter'),
+                history: $('history-panel'),
+            };
+
+            const btnMap = {
+                memory: $('btn-memory'),
+                theme: $('btn-theme'),
+                converter: $('btn-converter'),
+                history: $('btn-history'),
+            };
+
+            const isOpen = state.openPanel === name;
+
+            // Закрыть всё
+            Object.values(panels).forEach(p => p.classList.remove('show'));
+            Object.values(btnMap).forEach(b => b.classList.remove('active'));
+            state.openPanel = null;
+
+            // Открыть нужную (если не была открыта)
+            if (!isOpen && panels[name]) {
+                panels[name].classList.add('show');
+                btnMap[name].classList.add('active');
+                state.openPanel = name;
+                if (name === 'converter') fillConverterUnits();
+                if (name === 'history') renderHistory();
+            }
+        }
+
+        // ============ ОБРАБОТЧИКИ КНОПОК ============
+        document.querySelectorAll('button.calc-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                resultEl.classList.remove('error');
+                vibrate();
+
+                if (btn.dataset.num !== undefined) {
+                    inputDigit(btn.dataset.num);
+                } else if (btn.dataset.op !== undefined) {
+                    handleOperator(btn.dataset.op);
+                } else if (btn.dataset.fn !== undefined) {
+                    applyScientific(btn.dataset.fn);
+                } else if (btn.dataset.action !== undefined) {
+                    switch (btn.dataset.action) {
+                        case 'clear': handleClear(); break;
+                        case 'clear-entry': handleClearEntry(); break;
+                        case 'sign': handleSign(); break;
+                        case 'percent': handlePercent(); break;
+                        case 'decimal': inputDecimal(); break;
+                        case 'equals': handleEquals(); break;
+                        case 'backspace': handleBackspace(); break;
+                    }
+                }
+                updateDisplay();
+            });
+        });
+
+        // Кнопки памяти
+        document.querySelectorAll('.memory-panel button').forEach(btn => {
+            btn.addEventListener('click', () => handleMemory(btn.dataset.mem));
+        });
+
+        // Кнопки тем
+        document.querySelectorAll('.theme-dot').forEach(dot => {
+            dot.addEventListener('click', () => {
+                applyTheme(dot.dataset.t);
+                vibrate();
+                showToast('Тема: ' + dot.dataset.t, 'var(--accent)');
+            });
+        });
+
+        // Топ-бар: панели
+        $('btn-memory').addEventListener('click', () => togglePanel('memory'));
+        $('btn-theme').addEventListener('click', () => togglePanel('theme'));
+        $('btn-converter').addEventListener('click', () => togglePanel('converter'));
+        $('btn-history').addEventListener('click', () => togglePanel('history'));
+
+        // Научный режим
+        $('btn-science').addEventListener('click', () => {
+            state.scientific = !state.scientific;
+            $('scientific').classList.toggle('show', state.scientific);
+            $('btn-science').classList.toggle('active', state.scientific);
+            vibrate();
+            updateDisplay();
+        });
+
+        // Вибрация вкл/выкл
+        $('btn-vibe').addEventListener('click', () => {
+            state.vibro = !state.vibro;
+            document.body.classList.toggle('vibe-on', state.vibro);
+            document.body.classList.toggle('vibe-off', !state.vibro);
+            $('btn-vibe').classList.toggle('active', state.vibro);
+            vibrate(20);
+            showToast(state.vibro ? '📳 Вибрация вкл' : '🔇 Вибрация выкл', 'var(--accent)');
+        });
+
+        // История: очистка и закрытие
+        $('btn-clear-history').addEventListener('click', clearHistory);
+        $('btn-close-history').addEventListener('click', () => togglePanel('history'));
+
+        // Конвертер: события
+        $('conv-type').addEventListener('change', fillConverterUnits);
+        $('conv-from').addEventListener('input', convertNow);
+        $('conv-a').addEventListener('change', convertNow);
+        $('conv-b').addEventListener('change', convertNow);
+
+        // Копирование результата по клику
+        resultEl.addEventListener('click', () => {
+            const val = resultEl.textContent.replace(/\s/g, '').replace(',', '.');
+            if (!isNaN(parseFloat(val))) {
+                navigator.clipboard?.writeText(val).then(() => {
+                    showToast('📋 Скопировано: ' + resultEl.textContent, 'var(--accent)');
+                    vibrate();
+                }).catch(() => {});
+            }
+        });
+
+        // ============ КЛАВИАТУРА ============
+        document.addEventListener('keydown', (e) => {
+            const key = e.key;
+            resultEl.classList.remove('error');
+            vibrate(5);
+
+            if (/^[0-9]$/.test(key)) {
+                inputDigit(key); updateDisplay();
+            } else if (key === '.' || key === ',') {
+                inputDecimal(); updateDisplay();
+            } else if (['+', '-', '*', '/'].includes(key)) {
+                e.preventDefault();
+                handleOperator(key); updateDisplay();
+            } else if (key === 'Enter' || key === '=') {
+                e.preventDefault();
+                handleEquals(); updateDisplay();
+            } else if (key === 'Escape') {
+                handleClear(); updateDisplay();
+            } else if (key === 'Backspace') {
+                e.preventDefault();
+                handleBackspace(); updateDisplay();
+            } else if (key === '%') {
+                handlePercent(); updateDisplay();
+            } else if (key === 'Delete') {
+                handleClearEntry(); updateDisplay();
+            } else if (key.toLowerCase() === 's') {
+                $('btn-science').click();
+            } else if (key.toLowerCase() === 'h') {
+                togglePanel('history');
+            } else if (key.toLowerCase() === 'm') {
+                handleMemory('m+');
+            } else if (key.toLowerCase() === 'r') {
+                handleMemory('mr');
+            } else if (key.toLowerCase() === 'c') {
+                handleClear(); updateDisplay();
+            }
+        });
+
+        // ============ ИНИЦИАЛИЗАЦИЯ ============
+        function init() {
+            applyTheme(state.theme);
+            renderHistory();
+            updateDisplay();
+            $('btn-vibe').classList.add('active');
+
+            // Приветствие
+            setTimeout(() => showToast('🚀 MegaCalc готов! Нажмите 🔬 для научных функций', 'var(--accent)'), 500);
+
+            // Регистрация Service Worker (если открыто по http)
+            if ('serviceWorker' in navigator && location.protocol === 'http:') {
+                // Оффлайн-режим не критичен, пропускаем ошибки
+            }
+        }
+
+        init();
+    })();
+    </script>
+</body>
+</html>
