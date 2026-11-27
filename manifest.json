@@ -1,1 +1,9 @@
-
+{
+  "name": "MegaCalc",
+  "short_name": "MegaCalc",
+  "start_url": "./index.html",
+  "display": "standalone",
+  "background_color": "#0f0f1e",
+  "theme_color": "#0f0f1e",
+  "icons": []
+}
