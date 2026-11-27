@@ -1142,12 +1142,14 @@
             }
         }
 
-        init();
+               init();
     })();
-<script>
-  if ('serviceWorker' in navigator) {
-    navigator.serviceWorker.register('sw.js');
-  }
-</script>
+    </script>  <!-- ВОТ ЭТОЙ СТРОЧКИ НЕ ХВАТАЛО! -->
+
+    <script>
+      if ('serviceWorker' in navigator) {
+        navigator.serviceWorker.register('sw.js');
+      }
+    </script>
 </body>
 </html>
