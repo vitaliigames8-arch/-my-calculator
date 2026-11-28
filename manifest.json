@@ -1,19 +1,17 @@
 {
-  "name": "MegaCalc",
-  "short_name": "MegaCalc",
-  "start_url": "./index.html",
+  "background_color": "#ffffff",
+  "dir": "ltr",
   "display": "standalone",
-  "background_color": "#0f0f1e",
+  "name": "MegaCalc",
+  "orientation": "portrait",
+  "scope": "/",
+  "short_name": "Calc",
+  "start_url": "/",
   "theme_color": "#0f0f1e",
-  "icons": [
-  {
-    "src": "android-chrome-192x192.png",
-    "sizes": "192x192",
-    "type": "image/png"
-  },
-  {
-    "src": "android-chrome-512x512.png",
-    "sizes": "512x512",
-    "type": "image/png"
-  }
-]
+  "id": "com.vitalii.megacalc",
+  "description": "Умный калькулятор с историей, темами и научным режимом",
+  "lang": "ru",
+  "categories": [
+    "utilities"
+  ]
+}
