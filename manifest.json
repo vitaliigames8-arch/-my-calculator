@@ -1,16 +1,18 @@
-{
-  "name": "MegaCalc — умный калькулятор",
+ "name": "MegaCalc — умный калькулятор",
   "short_name": "MegaCalc",
   "description": "Удобный калькулятор с историей, темами и научным режимом",
- "start_url": "https://vitaliigames8-arch.github.io/-my-calculator/",
-"scope": "https://vitaliigames8-arch.github.io/-my-calculator/",
+  "start_url": "https://vitaliigames8-arch.github.io/-my-calculator/",
+  "scope": "https://vitaliigames8-arch.github.io/-my-calculator/",
   "display": "standalone",
   "orientation": "portrait",
   "background_color": "#0f0f1e",
   "theme_color": "#0f0f1e",
   "lang": "ru",
   "dir": "ltr",
-  "categories": ["utilities", "productivity"],
+  "categories": [
+    "utilities",
+    "productivity"
+  ],
   "icons": [
     {
       "src": "android-chrome-192x192.png",
